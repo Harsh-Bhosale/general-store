@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard – General Store</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+
+    /* ── Sidebar ── */
+    .admin-sidebar {
+      background: #0f172a; color: rgba(255,255,255,.85); padding: 1.5rem 0;
+      display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+    }
+    .sidebar-brand {
+      display: flex; align-items: center; gap: .6rem; padding: 0 1.5rem 1.5rem;
+      font-size: 1.2rem; font-weight: 800; color: #fff; border-bottom: 1px solid rgba(255,255,255,.1);
+    }
+    .sidebar-section { padding: 1.25rem 1rem .5rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.4); }
+    .sidebar-link {
+      display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem;
+      color: rgba(255,255,255,.7); font-size: .9rem; font-weight: 500;
+      transition: var(--transition); border-left: 3px solid transparent;
+    }
+    .sidebar-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .sidebar-link.active { background: rgba(22,163,74,.2); color: #4ade80; border-left-color: #16a34a; }
+    .sidebar-link .link-icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .sidebar-footer { margin-top: auto; padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,.1); }
+    .admin-badge {
+      display: flex; align-items: center; gap: .5rem; font-size: .82rem;
+      color: rgba(255,255,255,.6); margin-bottom: .75rem;
+    }
+    .admin-badge .avatar {
+      width: 32px; height: 32px; border-radius: 50%; background: var(--primary);
+      display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; color: #fff;
+    }
+
+    /* ── Main Content ── */
+    .admin-main { background: var(--bg); padding: 2rem; overflow-y: auto; }
+    .admin-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+    .page-title { font-size: 1.5rem; font-weight: 800; }
+    .page-subtitle { font-size: .9rem; color: var(--text-muted); margin-top: .2rem; }
+
+    /* ── Stats Grid ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+    .stat-card {
+      background: #fff; border-radius: var(--radius); padding: 1.5rem;
+      border: 1px solid var(--border); transition: var(--transition);
+      position: relative; overflow: hidden;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .stat-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--stat-color, var(--primary)); }
+    .stat-icon { font-size: 1.8rem; margin-bottom: .75rem; }
+    .stat-value { font-size: 2rem; font-weight: 900; color: var(--text); line-height: 1; margin-bottom: .3rem; }
+    .stat-label { font-size: .8rem; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+    .stat-card.orders   { --stat-color: #3b82f6; }
+    .stat-card.revenue  { --stat-color: #16a34a; }
+    .stat-card.products { --stat-color: #f59e0b; }
+    .stat-card.customers{ --stat-color: #8b5cf6; }
+    .stat-card.pending  { --stat-color: #f59e0b; }
+    .stat-card.oos      { --stat-color: #ef4444; }
+
+    /* ── Recent Orders Table ── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    .section-header h2 { font-size: 1.1rem; }
+
+    @media (max-width: 900px) {
+      .admin-layout { grid-template-columns: 1fr; }
+      .admin-sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="admin-layout">
+  <!-- ── Admin Sidebar ──────────────────────────────────────── -->
+  <aside class="admin-sidebar">
+    <div class="sidebar-brand">⚙️ Admin Panel</div>
+    <div class="sidebar-section">Navigation</div>
+    <a href="/admin" class="sidebar-link active"><span class="link-icon">📊</span> Dashboard</a>
+    <a href="/admin/products" class="sidebar-link"><span class="link-icon">📦</span> Products</a>
+    <a href="/admin/orders" class="sidebar-link"><span class="link-icon">🧾</span> Orders</a>
+    <div class="sidebar-footer">
+      <div class="admin-badge">
+        <div class="avatar" id="adminAvatar">A</div>
+        <div id="adminName" style="font-weight:600; color:#fff;">Admin</div>
+      </div>
+      <button onclick="logout()" class="btn btn-danger btn-sm btn-full">Logout</button>
+    </div>
+  </aside>
+
+  <!-- ── Main Content ──────────────────────────────────────── -->
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <div>
+        <div class="page-title">Dashboard Overview</div>
+        <div class="page-subtitle" id="dateDisplay"></div>
+      </div>
+      <div style="display:flex; gap:.75rem;">
+        <a href="/admin/products" class="btn btn-primary btn-sm">+ Add Product</a>
+        <a href="/admin/orders" class="btn btn-ghost btn-sm">View Orders</a>
+      </div>
+    </div>
+
+    <!-- ── Stats ─────────────────────────────────────────────── -->
+    <div class="stats-grid">
+      <div class="stat-card orders">
+        <div class="stat-icon">🧾</div>
+        <div class="stat-value" id="statOrders">-</div>
+        <div class="stat-label">Total Orders</div>
+      </div>
+      <div class="stat-card revenue">
+        <div class="stat-icon">💰</div>
+        <div class="stat-value" id="statRevenue">-</div>
+        <div class="stat-label">Total Revenue</div>
+      </div>
+      <div class="stat-card products">
+        <div class="stat-icon">📦</div>
+        <div class="stat-value" id="statProducts">-</div>
+        <div class="stat-label">Products</div>
+      </div>
+      <div class="stat-card customers">
+        <div class="stat-icon">👥</div>
+        <div class="stat-value" id="statCustomers">-</div>
+        <div class="stat-label">Customers</div>
+      </div>
+      <div class="stat-card pending">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-value" id="statPending">-</div>
+        <div class="stat-label">Pending Orders</div>
+      </div>
+      <div class="stat-card oos">
+        <div class="stat-icon">🚫</div>
+        <div class="stat-value" id="statOOS">-</div>
+        <div class="stat-label">Out of Stock</div>
+      </div>
+    </div>
+
+    <!-- ── Recent Orders ──────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-header section-header">
+        <h2>📋 Recent Orders</h2>
+        <a href="/admin/orders" class="btn btn-ghost btn-sm">View All →</a>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="table-wrapper">
+          <table id="recentOrdersTable">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="recentOrdersBody">
+              <tr><td colspan="6" style="text-align:center; padding:2rem;"><div class="spinner" style="margin:0 auto"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Quick Actions ──────────────────────────────────────── -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1rem; margin-top:1.5rem;">
+      <a href="/admin/products" class="card" style="padding:1.25rem; text-align:center; text-decoration:none; transition:var(--transition);">
+        <div style="font-size:2rem; margin-bottom:.5rem;">📦</div>
+        <div style="font-weight:700;">Manage Products</div>
+        <div style="font-size:.82rem; color:var(--text-muted); margin-top:.25rem;">Add, edit, delete products</div>
+      </a>
+      <a href="/admin/orders" class="card" style="padding:1.25rem; text-align:center; text-decoration:none; transition:var(--transition);">
+        <div style="font-size:2rem; margin-bottom:.5rem;">🧾</div>
+        <div style="font-weight:700;">Manage Orders</div>
+        <div style="font-size:.82rem; color:var(--text-muted); margin-top:.25rem;">Update order statuses</div>
+      </a>
+    </div>
+  </main>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  const user = requireAdmin();
+  document.getElementById('adminName').textContent = user.name;
+  document.getElementById('adminAvatar').textContent = user.name[0].toUpperCase();
+  document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+
+  const statusEmoji = { pending:'⏳', processing:'⚙️', shipped:'🚚', delivered:'✅', cancelled:'❌' };
+
+  async function loadDashboard() {
+    try {
+      const data = await apiFetch('/api/orders/stats/summary');
+      const { stats, recentOrders } = data;
+
+      document.getElementById('statOrders').textContent   = stats.totalOrders;
+      document.getElementById('statRevenue').textContent  = `₹${stats.totalRevenue.toLocaleString('en-IN')}`;
+      document.getElementById('statProducts').textContent = stats.totalProducts;
+      document.getElementById('statCustomers').textContent= stats.totalCustomers;
+      document.getElementById('statPending').textContent  = stats.pendingOrders;
+      document.getElementById('statOOS').textContent      = stats.outOfStock;
+
+      const tbody = document.getElementById('recentOrdersBody');
+      if (recentOrders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:2rem;">No orders yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = recentOrders.map(o => `
+        <tr>
+          <td><strong>#${o.id}</strong></td>
+          <td>${o.customer_name}</td>
+          <td><strong>₹${parseFloat(o.total).toFixed(2)}</strong></td>
+          <td><span class="badge badge-${o.status === 'delivered' ? 'success' : o.status === 'cancelled' ? 'danger' : o.status === 'shipped' ? 'info' : 'warning'}">${statusEmoji[o.status]} ${o.status}</span></td>
+          <td style="color:var(--text-muted); font-size:.82rem;">${new Date(o.created_at).toLocaleDateString('en-IN')}</td>
+          <td><a href="/admin/orders" class="btn btn-ghost btn-sm">View</a></td>
+        </tr>`).join('');
+    } catch (err) {
+      showToast('Failed to load dashboard data: ' + err.message, 'error');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders – Admin Panel</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+    .admin-sidebar { background: #0f172a; color: rgba(255,255,255,.85); padding: 1.5rem 0; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+    .sidebar-brand { display: flex; align-items: center; gap: .6rem; padding: 0 1.5rem 1.5rem; font-size: 1.2rem; font-weight: 800; color: #fff; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .sidebar-section { padding: 1.25rem 1rem .5rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.4); }
+    .sidebar-link { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem; color: rgba(255,255,255,.7); font-size: .9rem; font-weight: 500; transition: var(--transition); border-left: 3px solid transparent; }
+    .sidebar-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .sidebar-link.active { background: rgba(22,163,74,.2); color: #4ade80; border-left-color: #16a34a; }
+    .sidebar-link .link-icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .sidebar-footer { margin-top: auto; padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,.1); }
+    .admin-badge { display: flex; align-items: center; gap: .5rem; font-size: .82rem; color: rgba(255,255,255,.6); margin-bottom: .75rem; }
+    .admin-badge .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; color: #fff; }
+    .admin-main { background: var(--bg); padding: 2rem; overflow-y: auto; }
+    .admin-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+    .page-title { font-size: 1.5rem; font-weight: 800; }
+
+    /* ── Toolbar ── */
+    .table-toolbar { display: flex; gap: .75rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .search-wrap { flex: 1; position: relative; min-width: 180px; }
+    .search-wrap input { padding-left: 2.5rem; }
+    .search-wrap .si { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+
+    /* ── Order Detail Modal ── */
+    .detail-row { display: flex; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-label { color: var(--text-muted); font-weight: 500; }
+    .detail-value { font-weight: 600; }
+    .order-items-detail { margin: 1rem 0; }
+    .oi-row { display: flex; align-items: center; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--border); font-size: .88rem; }
+    .oi-row:last-child { border-bottom: none; }
+
+    /* ── Status Select ── */
+    .status-select { padding: .35rem .7rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: .82rem; cursor: pointer; background: #fff; }
+    .status-select:focus { outline: none; border-color: var(--primary); }
+
+    @media (max-width: 900px) {
+      .admin-layout { grid-template-columns: 1fr; }
+      .admin-sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <div class="sidebar-brand">⚙️ Admin Panel</div>
+    <div class="sidebar-section">Navigation</div>
+    <a href="/admin" class="sidebar-link"><span class="link-icon">📊</span> Dashboard</a>
+    <a href="/admin/products" class="sidebar-link"><span class="link-icon">📦</span> Products</a>
+    <a href="/admin/orders" class="sidebar-link active"><span class="link-icon">🧾</span> Orders</a>
+    <div class="sidebar-footer">
+      <div class="admin-badge"><div class="avatar" id="adminAvatar">A</div><div id="adminName" style="font-weight:600; color:#fff;">Admin</div></div>
+      <button onclick="logout()" class="btn btn-danger btn-sm btn-full">Logout</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <div>
+        <div class="page-title">🧾 Order Management</div>
+        <div style="font-size:.9rem; color:var(--text-muted);" id="orderCountLabel">Loading…</div>
+      </div>
+    </div>
+
+    <!-- Summary badges -->
+    <div style="display:flex; gap:.75rem; flex-wrap:wrap; margin-bottom:1.5rem;" id="statusSummary"></div>
+
+    <!-- Toolbar -->
+    <div class="table-toolbar">
+      <div class="search-wrap">
+        <span class="si">🔍</span>
+        <input class="form-control" type="text" id="searchOrders" placeholder="Search by customer or order ID…" oninput="filterOrders()">
+      </div>
+      <select class="form-control" id="filterStatus" style="max-width:180px" onchange="filterOrders()">
+        <option value="">All Statuses</option>
+        <option value="pending">Pending</option>
+        <option value="processing">Processing</option>
+        <option value="shipped">Shipped</option>
+        <option value="delivered">Delivered</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+      <select class="form-control" id="filterPayment" style="max-width:180px" onchange="filterOrders()">
+        <option value="">All Payments</option>
+        <option value="cod">Cash on Delivery</option>
+        <option value="online">Online</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTableBody">
+            <tr><td colspan="7" style="text-align:center; padding:3rem;"><div class="spinner" style="margin:0 auto"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ── Order Detail Modal ─────────────────────────────────────── -->
+<div class="modal-overlay" id="orderModal" style="display:none" onclick="if(event.target===this)closeOrderModal()">
+  <div class="modal" style="width:min(95vw,620px)">
+    <div class="modal-header">
+      <h2 id="orderModalTitle">Order #</h2>
+      <button class="modal-close" onclick="closeOrderModal()">✕</button>
+    </div>
+    <div id="orderModalContent"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  const user = requireAdmin();
+  document.getElementById('adminName').textContent = user.name;
+  document.getElementById('adminAvatar').textContent = user.name[0].toUpperCase();
+
+  let allOrders = [];
+  const statusEmoji = { pending:'⏳', processing:'⚙️', shipped:'🚚', delivered:'✅', cancelled:'❌' };
+  const statusColors = { pending:'warning', processing:'info', shipped:'primary', delivered:'success', cancelled:'danger' };
+
+  // ── Load Orders ───────────────────────────────────────────────
+  async function loadOrders() {
+    try {
+      const data = await apiFetch('/api/orders');
+      allOrders = data.orders;
+      document.getElementById('orderCountLabel').textContent = `${allOrders.length} total orders`;
+      renderStatusSummary();
+      renderTable(allOrders);
+    } catch (err) {
+      showToast('Failed to load orders: ' + err.message, 'error');
+    }
+  }
+
+  function renderStatusSummary() {
+    const counts = {};
+    allOrders.forEach(o => { counts[o.status] = (counts[o.status] || 0) + 1; });
+    const el = document.getElementById('statusSummary');
+    el.innerHTML = Object.entries(counts).map(([s, n]) => `
+      <span class="badge badge-${statusColors[s]}">
+        ${statusEmoji[s]} ${s.charAt(0).toUpperCase() + s.slice(1)}: ${n}
+      </span>`).join('');
+  }
+
+  // ── Filter Orders ─────────────────────────────────────────────
+  function filterOrders() {
+    const search  = document.getElementById('searchOrders').value.toLowerCase();
+    const status  = document.getElementById('filterStatus').value;
+    const payment = document.getElementById('filterPayment').value;
+    const filtered = allOrders.filter(o => {
+      if (search && !o.customer_name?.toLowerCase().includes(search) && !String(o.id).includes(search)) return false;
+      if (status  && o.status !== status) return false;
+      if (payment && o.payment_method !== payment) return false;
+      return true;
+    });
+    renderTable(filtered);
+  }
+
+  // ── Render Table ──────────────────────────────────────────────
+  function renderTable(orders) {
+    const tbody = document.getElementById('ordersTableBody');
+    if (orders.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📭</div><h3>No orders found</h3></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = orders.map(o => `
+      <tr>
+        <td><strong>#${o.id}</strong></td>
+        <td>
+          <div style="font-weight:600">${o.customer_name || 'Unknown'}</div>
+          <div style="font-size:.76rem; color:var(--text-muted)">${o.customer_email || ''}</div>
+        </td>
+        <td><strong>₹${parseFloat(o.total).toFixed(2)}</strong></td>
+        <td>
+          <span class="badge ${o.payment_method === 'cod' ? 'badge-muted' : 'badge-info'}">${o.payment_method === 'cod' ? '💵 COD' : '💳 Online'}</span>
+          <div style="font-size:.72rem; margin-top:.2rem;" class="${o.payment_status === 'paid' ? 'paid-badge' : 'unpaid-badge'}">${o.payment_status}</div>
+        </td>
+        <td>
+          <select class="status-select" onchange="updateStatus(${o.id}, this.value, this)">
+            ${['pending','processing','shipped','delivered','cancelled'].map(s =>
+              `<option value="${s}" ${o.status === s ? 'selected' : ''}>${statusEmoji[s]} ${s.charAt(0).toUpperCase()+s.slice(1)}</option>`
+            ).join('')}
+          </select>
+        </td>
+        <td style="font-size:.8rem; color:var(--text-muted)">${new Date(o.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}</td>
+        <td><button onclick="viewOrder(${o.id})" class="btn btn-outline btn-sm">🔍 View</button></td>
+      </tr>`).join('');
+  }
+
+  // ── Update Order Status ───────────────────────────────────────
+  async function updateStatus(orderId, newStatus, selectEl) {
+    const original = allOrders.find(o => o.id === orderId)?.status;
+    selectEl.disabled = true;
+    try {
+      await apiFetch(`/api/orders/${orderId}/status`, { method: 'PUT', body: JSON.stringify({ status: newStatus }) });
+      allOrders = allOrders.map(o => o.id === orderId ? { ...o, status: newStatus } : o);
+      showToast(`Order #${orderId} marked as ${newStatus}`, 'success');
+      renderStatusSummary();
+    } catch (err) {
+      showToast(err.message, 'error');
+      selectEl.value = original; // revert
+    } finally {
+      selectEl.disabled = false;
+    }
+  }
+
+  // ── View Order Detail ─────────────────────────────────────────
+  async function viewOrder(orderId) {
+    document.getElementById('orderModalTitle').textContent = `Order #${orderId}`;
+    document.getElementById('orderModalContent').innerHTML = '<div class="loading-overlay"><div class="spinner"></div></div>';
+    document.getElementById('orderModal').style.display = 'flex';
+
+    try {
+      const data  = await apiFetch(`/api/orders/${orderId}`);
+      const o     = data.order;
+      const items = o.items || [];
+
+      document.getElementById('orderModalContent').innerHTML = `
+        <div style="display:grid; gap:1rem;">
+          <!-- Customer Info -->
+          <div>
+            <div class="section-title">👤 Customer</div>
+            <div class="detail-row"><span class="detail-label">Name</span><span class="detail-value">${o.customer?.name || o.delivery_name}</span></div>
+            <div class="detail-row"><span class="detail-label">Email</span><span class="detail-value">${o.customer?.email || '—'}</span></div>
+            <div class="detail-row"><span class="detail-label">Phone</span><span class="detail-value">${o.delivery_phone}</span></div>
+          </div>
+          <!-- Delivery -->
+          <div>
+            <div class="section-title">📦 Delivery</div>
+            <div class="detail-row"><span class="detail-label">Address</span><span class="detail-value" style="max-width:300px; text-align:right">${o.delivery_address}</span></div>
+            ${o.notes ? `<div class="detail-row"><span class="detail-label">Notes</span><span class="detail-value">${o.notes}</span></div>` : ''}
+          </div>
+          <!-- Items -->
+          <div>
+            <div class="section-title">🛒 Ordered Items</div>
+            <div class="order-items-detail">
+              ${items.map(i => `
+                <div class="oi-row">
+                  <span>${i.name}</span>
+                  <span style="color:var(--text-muted)">× ${i.quantity}</span>
+                  <span style="font-weight:700">₹${(i.price * i.quantity).toFixed(2)}</span>
+                </div>`).join('')}
+            </div>
+          </div>
+          <!-- Payment -->
+          <div style="background:var(--surface); border-radius:var(--radius-sm); padding:1rem; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:.8rem; color:var(--text-muted)">Payment: ${o.payment_method.toUpperCase()} &nbsp;|&nbsp; Status: ${o.payment_status}</div>
+            </div>
+            <div style="font-size:1.3rem; font-weight:900; color:var(--primary)">Total: ₹${parseFloat(o.total).toFixed(2)}</div>
+          </div>
+          <!-- Status Update -->
+          <div>
+            <div class="section-title">🔄 Update Status</div>
+            <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+              ${['pending','processing','shipped','delivered','cancelled'].map(s => `
+                <button onclick="updateStatus(${o.id},'${s}', {value:'${s}',disabled:false}); closeOrderModal(); loadOrders();"
+                  class="btn ${o.status === s ? 'btn-primary' : 'btn-ghost'} btn-sm">
+                  ${statusEmoji[s]} ${s.charAt(0).toUpperCase()+s.slice(1)}
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    } catch (err) {
+      document.getElementById('orderModalContent').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+    }
+  }
+
+  function closeOrderModal() { document.getElementById('orderModal').style.display = 'none'; }
+
+  loadOrders();
+</script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login – General Store</title>
+  <meta name="description" content="Sign in to your General Store account to shop for groceries.">
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    body { background: linear-gradient(135deg, #064e3b 0%, #16a34a 100%); min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem 1rem; }
+    .auth-card { background: #fff; border-radius: 20px; padding: 2.5rem; width: 100%; max-width: 420px; box-shadow: 0 24px 60px rgba(0,0,0,.25); animation: scaleIn .3s ease; }
+    .auth-logo { text-align: center; margin-bottom: 2rem; }
+    .auth-logo .brand { font-size: 1.6rem; font-weight: 800; color: var(--primary); display: flex; align-items: center; justify-content: center; gap: .5rem; }
+    .auth-logo p { color: var(--text-muted); margin-top: .25rem; font-size: .9rem; }
+    .auth-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 1.75rem; color: var(--text); }
+    .role-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: 1.75rem; background: var(--surface); border-radius: var(--radius-sm); padding: .25rem; }
+    .role-tab { padding: .6rem; text-align: center; border-radius: 6px; font-weight: 600; font-size: .9rem; cursor: pointer; transition: var(--transition); color: var(--text-muted); }
+    .role-tab.active { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
+    #alertBox { margin-bottom: 1rem; display: none; }
+    .divider-text { text-align: center; position: relative; margin: 1.25rem 0; color: var(--text-muted); font-size: .85rem; }
+    .divider-text::before, .divider-text::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: var(--border); }
+    .divider-text::before { left: 0; } .divider-text::after { right: 0; }
+    .auth-footer { text-align: center; margin-top: 1.25rem; font-size: .9rem; color: var(--text-muted); }
+    .auth-footer a { color: var(--primary); font-weight: 600; }
+    .password-wrapper { position: relative; }
+    .password-wrapper input { padding-right: 3rem; }
+    .toggle-pwd { position: absolute; right: .9rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1.1rem; color: var(--text-muted); }
+    .demo-creds { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: .75rem 1rem; margin-bottom: 1.25rem; font-size: .8rem; color: var(--text-muted); }
+    .demo-creds strong { color: var(--text); display: block; margin-bottom: .25rem; }
+  </style>
+</head>
+<body>
+
+<div class="auth-card">
+  <div class="auth-logo">
+    <div class="brand">🛒 General Store</div>
+    <p>Your Neighbourhood Grocery Shop</p>
+  </div>
+
+  <div class="role-tabs">
+    <div class="role-tab active" id="tabCustomer" onclick="setRole('customer')">🧑 Customer</div>
+    <div class="role-tab" id="tabAdmin" onclick="setRole('admin')">⚙️ Admin</div>
+  </div>
+
+  <div class="demo-creds" id="demoCreds">
+    <strong>Demo Credentials (Customer)</strong>
+    Email: john@example.com &nbsp;|&nbsp; Password: customer123
+  </div>
+
+  <div id="alertBox" class="alert"></div>
+
+  <form id="loginForm" novalidate>
+    <div class="form-group">
+      <label for="email">Email Address</label>
+      <input class="form-control" type="email" id="email" placeholder="you@example.com" required autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label for="password">Password</label>
+      <div class="password-wrapper">
+        <input class="form-control" type="password" id="password" placeholder="Enter your password" required autocomplete="current-password">
+        <button type="button" class="toggle-pwd" onclick="togglePwd()">👁️</button>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-full btn-lg" id="submitBtn">
+      Sign In
+    </button>
+  </form>
+
+  <div class="divider-text">or</div>
+  <div class="auth-footer">
+    Don't have an account? <a href="/register">Create one →</a>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  // Redirect if already logged in
+  const existingUser = getUser();
+  if (existingUser) {
+    location.href = existingUser.role === 'admin' ? '/admin' : '/shop';
+  }
+
+  let selectedRole = 'customer';
+
+  function setRole(role) {
+    selectedRole = role;
+    document.getElementById('tabCustomer').classList.toggle('active', role === 'customer');
+    document.getElementById('tabAdmin').classList.toggle('active', role === 'admin');
+    const demo = document.getElementById('demoCreds');
+    if (role === 'admin') {
+      demo.innerHTML = '<strong>Demo Credentials (Admin)</strong>Email: admin@generalstore.com &nbsp;|&nbsp; Password: admin123';
+    } else {
+      demo.innerHTML = '<strong>Demo Credentials (Customer)</strong>Email: john@example.com &nbsp;|&nbsp; Password: customer123';
+    }
+  }
+
+  function togglePwd() {
+    const p = document.getElementById('password');
+    p.type = p.type === 'password' ? 'text' : 'password';
+  }
+
+  function showAlert(msg, type = 'error') {
+    const el = document.getElementById('alertBox');
+    el.className = `alert alert-${type}`;
+    el.textContent = msg;
+    el.style.display = 'flex';
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email    = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const btn      = document.getElementById('submitBtn');
+
+    if (!email || !password) { showAlert('Please fill in all fields'); return; }
+
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+
+    try {
+      const res  = await fetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+
+      if (!data.success) {
+        showAlert(data.message);
+        btn.disabled = false; btn.textContent = 'Sign In';
+        return;
+      }
+
+      // Role check
+      if (selectedRole === 'admin' && data.user.role !== 'admin') {
+        showAlert('This account does not have admin access. Please use the Customer tab.');
+        btn.disabled = false; btn.textContent = 'Sign In';
+        return;
+      }
+      if (selectedRole === 'customer' && data.user.role === 'admin') {
+        showAlert('Admin accounts must use the Admin tab to login.');
+        btn.disabled = false; btn.textContent = 'Sign In';
+        return;
+      }
+
+      // Save session
+      localStorage.setItem('gs_token', data.token);
+      localStorage.setItem('gs_user', JSON.stringify(data.user));
+
+      showAlert('Login successful! Redirecting…', 'success');
+      setTimeout(() => {
+        location.href = data.user.role === 'admin' ? '/admin' : '/shop';
+      }, 700);
+    } catch (err) {
+      showAlert('Network error. Please try again.');
+      btn.disabled = false; btn.textContent = 'Sign In';
+    }
+  });
+</script>
+</body>
+</html>

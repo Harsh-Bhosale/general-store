@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Products – Admin Panel</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+    .admin-sidebar {
+      background: #0f172a; color: rgba(255,255,255,.85); padding: 1.5rem 0;
+      display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+    }
+    .sidebar-brand { display: flex; align-items: center; gap: .6rem; padding: 0 1.5rem 1.5rem; font-size: 1.2rem; font-weight: 800; color: #fff; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .sidebar-section { padding: 1.25rem 1rem .5rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.4); }
+    .sidebar-link { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.5rem; color: rgba(255,255,255,.7); font-size: .9rem; font-weight: 500; transition: var(--transition); border-left: 3px solid transparent; }
+    .sidebar-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .sidebar-link.active { background: rgba(22,163,74,.2); color: #4ade80; border-left-color: #16a34a; }
+    .sidebar-link .link-icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .sidebar-footer { margin-top: auto; padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,.1); }
+    .admin-badge { display: flex; align-items: center; gap: .5rem; font-size: .82rem; color: rgba(255,255,255,.6); margin-bottom: .75rem; }
+    .admin-badge .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; color: #fff; }
+
+    .admin-main { background: var(--bg); padding: 2rem; overflow-y: auto; }
+    .admin-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+    .page-title { font-size: 1.5rem; font-weight: 800; }
+
+    /* ── Products Table ── */
+    .product-row-img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #f8fafc; }
+    .product-name-cell { font-weight: 700; font-size: .92rem; }
+    .product-desc-cell { font-size: .78rem; color: var(--text-muted); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stock-cell { font-weight: 700; }
+    .stock-zero { color: var(--danger); }
+    .stock-low  { color: var(--accent); }
+    .stock-ok   { color: var(--primary); }
+
+    /* ── Filters ── */
+    .table-toolbar { display: flex; gap: .75rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .search-wrap { flex: 1; position: relative; min-width: 180px; }
+    .search-wrap input { padding-left: 2.5rem; }
+    .search-wrap .si { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+
+    /* ── Modal ── */
+    .modal-form .form-group { margin-bottom: 1rem; }
+    .img-preview-box { width: 100%; height: 140px; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); margin-top: .5rem; display: none; }
+    .img-preview-box.show { display: block; }
+
+    @media (max-width: 900px) {
+      .admin-layout { grid-template-columns: 1fr; }
+      .admin-sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <div class="sidebar-brand">⚙️ Admin Panel</div>
+    <div class="sidebar-section">Navigation</div>
+    <a href="/admin" class="sidebar-link"><span class="link-icon">📊</span> Dashboard</a>
+    <a href="/admin/products" class="sidebar-link active"><span class="link-icon">📦</span> Products</a>
+    <a href="/admin/orders" class="sidebar-link"><span class="link-icon">🧾</span> Orders</a>
+    <div class="sidebar-footer">
+      <div class="admin-badge"><div class="avatar" id="adminAvatar">A</div><div id="adminName" style="font-weight:600; color:#fff;">Admin</div></div>
+      <button onclick="logout()" class="btn btn-danger btn-sm btn-full">Logout</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <div>
+        <div class="page-title">📦 Product Management</div>
+        <div style="font-size:.9rem; color:var(--text-muted);" id="productCountLabel">Loading…</div>
+      </div>
+      <button onclick="openModal()" class="btn btn-primary">+ Add Product</button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="table-toolbar">
+      <div class="search-wrap">
+        <span class="si">🔍</span>
+        <input class="form-control" type="text" id="searchProd" placeholder="Search products…" oninput="filterProducts()">
+      </div>
+      <select class="form-control" id="filterCat" style="max-width:200px" onchange="filterProducts()">
+        <option value="">All Categories</option>
+      </select>
+      <select class="form-control" id="filterStock" style="max-width:180px" onchange="filterProducts()">
+        <option value="">All Stock</option>
+        <option value="oos">Out of Stock</option>
+        <option value="low">Low Stock (≤5)</option>
+        <option value="ok">In Stock</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Name & Description</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="productsTableBody">
+            <tr><td colspan="6" style="text-align:center; padding:3rem;"><div class="spinner" style="margin:0 auto"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ── Add/Edit Product Modal ─────────────────────────────────── -->
+<div class="modal-overlay" id="productModal" style="display:none" onclick="closeModalOnOverlay(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="modalTitle">Add Product</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <form id="productForm" class="modal-form" novalidate>
+      <input type="hidden" id="productId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Product Name *</label>
+          <input class="form-control" type="text" id="pName" placeholder="e.g. Fresh Apples (1 kg)" required>
+        </div>
+        <div class="form-group">
+          <label>Category *</label>
+          <select class="form-control" id="pCategory" required>
+            <option value="">Select category</option>
+            <option>Fruits & Vegetables</option>
+            <option>Dairy & Eggs</option>
+            <option>Grains & Pulses</option>
+            <option>Snacks & Beverages</option>
+            <option>Household</option>
+            <option>Oils & Condiments</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Price (₹) *</label>
+          <input class="form-control" type="number" id="pPrice" placeholder="e.g. 89" min="0" step="0.01" required>
+        </div>
+        <div class="form-group">
+          <label>Stock Quantity *</label>
+          <input class="form-control" type="number" id="pStock" placeholder="e.g. 100" min="0" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea class="form-control" id="pDescription" rows="2" placeholder="Short product description…"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Image URL</label>
+        <input class="form-control" type="url" id="pImageUrl" placeholder="https://example.com/image.jpg" oninput="previewImage()">
+        <img id="imgPreview" class="img-preview-box" alt="Image preview">
+        <div class="form-hint">Use a direct image URL (e.g. from Unsplash). Leave blank for default image.</div>
+      </div>
+      <div id="modalError" class="alert alert-error" style="display:none; margin-bottom:1rem;"></div>
+      <div style="display:flex; gap:.75rem; justify-content:flex-end;">
+        <button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Save Product</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-overlay" id="deleteModal" style="display:none">
+  <div class="modal" style="max-width:380px; text-align:center;">
+    <div style="font-size:3rem; margin-bottom:1rem;">🗑️</div>
+    <h3>Delete Product?</h3>
+    <p style="margin: .75rem 0 1.5rem;">Are you sure you want to delete <strong id="deleteProductName"></strong>? This action cannot be undone.</p>
+    <div style="display:flex; gap:.75rem; justify-content:center;">
+      <button onclick="closeDeleteModal()" class="btn btn-ghost">Cancel</button>
+      <button onclick="confirmDelete()" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  const user = requireAdmin();
+  document.getElementById('adminName').textContent = user.name;
+  document.getElementById('adminAvatar').textContent = user.name[0].toUpperCase();
+
+  let allProducts = [];
+  let deleteTargetId = null;
+
+  // ── Load Products ─────────────────────────────────────────────
+  async function loadProducts() {
+    try {
+      const data = await apiFetch('/api/products');
+      allProducts = data.products;
+      populateCategoryFilter();
+      renderTable(allProducts);
+      document.getElementById('productCountLabel').textContent = `${allProducts.length} products total`;
+    } catch (err) {
+      showToast('Failed to load products: ' + err.message, 'error');
+    }
+  }
+
+  function populateCategoryFilter() {
+    const sel = document.getElementById('filterCat');
+    const cats = [...new Set(allProducts.map(p => p.category))].sort();
+    cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+  }
+
+  // ── Filter Products ────────────────────────────────────────────
+  function filterProducts() {
+    const search  = document.getElementById('searchProd').value.toLowerCase();
+    const cat     = document.getElementById('filterCat').value;
+    const stock   = document.getElementById('filterStock').value;
+    const filtered = allProducts.filter(p => {
+      if (search && !p.name.toLowerCase().includes(search) && !p.description?.toLowerCase().includes(search)) return false;
+      if (cat && p.category !== cat) return false;
+      if (stock === 'oos' && p.stock !== 0) return false;
+      if (stock === 'low' && (p.stock === 0 || p.stock > 5)) return false;
+      if (stock === 'ok'  && p.stock <= 0) return false;
+      return true;
+    });
+    renderTable(filtered);
+  }
+
+  // ── Render Table ──────────────────────────────────────────────
+  function renderTable(products) {
+    const tbody = document.getElementById('productsTableBody');
+    if (products.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">😕</div><h3>No products found</h3></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = products.map(p => {
+      const stockClass = p.stock === 0 ? 'stock-zero' : p.stock <= 5 ? 'stock-low' : 'stock-ok';
+      const stockLabel = p.stock === 0 ? '❌ Out of Stock' : p.stock <= 5 ? `⚠️ ${p.stock}` : `✅ ${p.stock}`;
+      return `
+        <tr>
+          <td><img class="product-row-img" src="${p.image_url}" alt="${p.name}" onerror="this.src='/images/default-product.png'"></td>
+          <td>
+            <div class="product-name-cell">${p.name}</div>
+            <div class="product-desc-cell">${p.description || '—'}</div>
+          </td>
+          <td><span class="badge badge-muted">${p.category}</span></td>
+          <td><strong>₹${p.price}</strong></td>
+          <td><span class="stock-cell ${stockClass}">${stockLabel}</span></td>
+          <td>
+            <div style="display:flex; gap:.4rem;">
+              <button onclick="editProduct(${p.id})" class="btn btn-outline btn-sm">✏️ Edit</button>
+              <button onclick="deleteProduct(${p.id},'${p.name.replace(/'/g,"\\'")}',this)" class="btn btn-danger btn-sm">🗑️</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  // ── Image Preview ─────────────────────────────────────────────
+  function previewImage() {
+    const url = document.getElementById('pImageUrl').value;
+    const img = document.getElementById('imgPreview');
+    if (url) {
+      img.src = url; img.className = 'img-preview-box show';
+      img.onerror = () => { img.className = 'img-preview-box'; };
+    } else { img.className = 'img-preview-box'; }
+  }
+
+  // ── Open Add Modal ────────────────────────────────────────────
+  function openModal() {
+    document.getElementById('modalTitle').textContent = 'Add New Product';
+    document.getElementById('productForm').reset();
+    document.getElementById('productId').value = '';
+    document.getElementById('imgPreview').className = 'img-preview-box';
+    document.getElementById('saveBtn').textContent = 'Add Product';
+    document.getElementById('modalError').style.display = 'none';
+    document.getElementById('productModal').style.display = 'flex';
+  }
+
+  // ── Open Edit Modal ────────────────────────────────────────────
+  function editProduct(id) {
+    const p = allProducts.find(x => x.id === id);
+    if (!p) return;
+    document.getElementById('modalTitle').textContent = 'Edit Product';
+    document.getElementById('productId').value   = p.id;
+    document.getElementById('pName').value        = p.name;
+    document.getElementById('pCategory').value    = p.category;
+    document.getElementById('pPrice').value       = p.price;
+    document.getElementById('pStock').value       = p.stock;
+    document.getElementById('pDescription').value = p.description || '';
+    document.getElementById('pImageUrl').value    = p.image_url || '';
+    document.getElementById('saveBtn').textContent = 'Save Changes';
+    document.getElementById('modalError').style.display = 'none';
+    previewImage();
+    document.getElementById('productModal').style.display = 'flex';
+  }
+
+  function closeModal() { document.getElementById('productModal').style.display = 'none'; }
+  function closeModalOnOverlay(e) { if (e.target === document.getElementById('productModal')) closeModal(); }
+
+  // ── Save Product (Add/Edit) ───────────────────────────────────
+  document.getElementById('productForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id   = document.getElementById('productId').value;
+    const btn  = document.getElementById('saveBtn');
+    const errEl= document.getElementById('modalError');
+    errEl.style.display = 'none';
+
+    const name        = document.getElementById('pName').value.trim();
+    const category    = document.getElementById('pCategory').value;
+    const price       = parseFloat(document.getElementById('pPrice').value);
+    const stock       = parseInt(document.getElementById('pStock').value);
+    const description = document.getElementById('pDescription').value.trim();
+    const image_url   = document.getElementById('pImageUrl').value.trim();
+
+    if (!name || !category || isNaN(price) || isNaN(stock)) {
+      errEl.textContent = 'Please fill in all required fields.'; errEl.style.display = 'flex'; return;
+    }
+    if (price < 0 || stock < 0) {
+      errEl.textContent = 'Price and stock must be non-negative.'; errEl.style.display = 'flex'; return;
+    }
+
+    btn.disabled = true; btn.textContent = 'Saving…';
+
+    try {
+      const method = id ? 'PUT' : 'POST';
+      const url    = id ? `/api/products/${id}` : '/api/products';
+      await apiFetch(url, { method, body: JSON.stringify({ name, category, price, stock, description, image_url }) });
+      showToast(id ? '✅ Product updated!' : '✅ Product added!', 'success');
+      closeModal();
+      await loadProducts();
+    } catch (err) {
+      errEl.textContent = err.message; errEl.style.display = 'flex';
+    } finally {
+      btn.disabled = false; btn.textContent = id ? 'Save Changes' : 'Add Product';
+    }
+  });
+
+  // ── Delete Product ────────────────────────────────────────────
+  function deleteProduct(id, name) {
+    deleteTargetId = id;
+    document.getElementById('deleteProductName').textContent = `"${name}"`;
+    document.getElementById('deleteModal').style.display = 'flex';
+  }
+  function closeDeleteModal() { document.getElementById('deleteModal').style.display = 'none'; }
+
+  async function confirmDelete() {
+    const btn = document.getElementById('confirmDeleteBtn');
+    btn.disabled = true; btn.textContent = 'Deleting…';
+    try {
+      await apiFetch(`/api/products/${deleteTargetId}`, { method: 'DELETE' });
+      showToast('🗑️ Product deleted', 'info');
+      closeDeleteModal();
+      await loadProducts();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Delete';
+    }
+  }
+
+  loadProducts();
+</script>
+</body>
+</html>

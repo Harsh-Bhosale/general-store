@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout – General Store</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .checkout-layout { display: grid; grid-template-columns: 1fr 360px; gap: 2rem; padding: 2rem 0; }
+
+    /* ── Steps ── */
+    .steps-nav {
+      display: flex; gap: 0; margin-bottom: 2rem;
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .step-item {
+      flex: 1; padding: .9rem .5rem; text-align: center; font-size: .82rem;
+      font-weight: 600; color: var(--text-muted); border-right: 1px solid var(--border);
+      background: var(--surface); transition: var(--transition); position: relative;
+    }
+    .step-item:last-child { border-right: none; }
+    .step-item.active { background: var(--primary); color: #fff; }
+    .step-item.done { background: #dcfce7; color: var(--primary); }
+    .step-num { font-size: 1rem; display: block; }
+
+    /* ── Form Sections ── */
+    .checkout-section { display: none; }
+    .checkout-section.visible { display: block; animation: fadeIn .3s ease; }
+    .section-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; margin-bottom: 1.25rem; }
+    .section-card h3 { margin-bottom: 1.25rem; display: flex; align-items: center; gap: .5rem; }
+
+    /* ── Payment Options ── */
+    .payment-options { display: flex; flex-direction: column; gap: .85rem; }
+    .payment-option {
+      border: 2px solid var(--border); border-radius: var(--radius-sm); padding: 1.1rem 1.25rem;
+      cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 1rem;
+    }
+    .payment-option:hover { border-color: var(--primary); background: #f0fdf4; }
+    .payment-option.selected { border-color: var(--primary); background: #f0fdf4; }
+    .payment-option input[type=radio] { accent-color: var(--primary); width: 18px; height: 18px; }
+    .payment-icon { font-size: 2rem; }
+    .payment-label h4 { font-size: .95rem; margin-bottom: .1rem; }
+    .payment-label p { font-size: .78rem; color: var(--text-muted); }
+    .online-fields { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); display: none; }
+    .card-row { display: grid; grid-template-columns: 1fr; gap: .85rem; }
+    .card-icons { display: flex; gap: .5rem; font-size: 1.5rem; margin-bottom: .75rem; }
+    .mock-badge {
+      display: inline-block; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700;
+      padding: .2rem .5rem; border-radius: 4px; margin-left: .5rem; vertical-align: middle;
+    }
+
+    /* ── Order Summary (right) ── */
+    .summary-sticky { position: sticky; top: 80px; }
+    .order-item-row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+    .order-item-row:last-child { border-bottom: none; }
+    .order-item-img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #f8fafc; }
+    .order-item-name { flex: 1; font-size: .85rem; font-weight: 600; }
+    .order-item-qty { font-size: .78rem; color: var(--text-muted); }
+    .order-item-price { font-size: .9rem; font-weight: 700; }
+
+    /* ── Success Page ── */
+    .success-page { display: none; text-align: center; padding: 4rem 2rem; animation: scaleIn .4s ease; }
+    .success-icon { font-size: 5rem; margin-bottom: 1rem; animation: bounce .6s ease; }
+    .success-page h2 { color: var(--primary); margin-bottom: .75rem; }
+    .success-page p { max-width: 400px; margin: 0 auto 2rem; }
+    .order-ref { background: var(--surface); border-radius: var(--radius-sm); padding: .75rem 1.5rem; display: inline-block; font-weight: 700; color: var(--text); margin-bottom: 2rem; }
+    @keyframes bounce { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+
+    @media (max-width: 900px) {
+      .checkout-layout { grid-template-columns: 1fr; }
+      .summary-sticky { position: static; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ─────────────────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-brand"><span class="logo-icon">🛒</span> General Store</a>
+    <div class="navbar-end">
+      <a href="/cart" class="btn btn-ghost btn-sm">← Back to Cart</a>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>🧾 Checkout</h1>
+    <p>Complete your order in just a few steps</p>
+  </div>
+</div>
+
+<div class="container" id="mainContent">
+  <!-- Steps indicator -->
+  <div class="steps-nav" id="stepsNav">
+    <div class="step-item active" id="step1"><span class="step-num">📦</span>Delivery</div>
+    <div class="step-item" id="step2"><span class="step-num">💳</span>Payment</div>
+    <div class="step-item" id="step3"><span class="step-num">✅</span>Review</div>
+  </div>
+
+  <div class="checkout-layout">
+    <div>
+      <!-- ── Step 1: Delivery Details ─────────────────────────── -->
+      <div class="checkout-section visible" id="section1">
+        <div class="section-card">
+          <h3>📦 Delivery Information</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="delName">Full Name *</label>
+              <input class="form-control" type="text" id="delName" placeholder="Recipient's name">
+            </div>
+            <div class="form-group">
+              <label for="delPhone">Phone Number *</label>
+              <input class="form-control" type="tel" id="delPhone" placeholder="10-digit number">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="delAddress">Delivery Address *</label>
+            <textarea class="form-control" id="delAddress" rows="3" placeholder="House No., Street, Area, City, State, PIN"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="orderNotes">Order Notes (Optional)</label>
+            <input class="form-control" type="text" id="orderNotes" placeholder="Any special instructions…">
+          </div>
+          <button onclick="goToStep2()" class="btn btn-primary">Continue to Payment →</button>
+        </div>
+      </div>
+
+      <!-- ── Step 2: Payment ──────────────────────────────────── -->
+      <div class="checkout-section" id="section2">
+        <div class="section-card">
+          <h3>💳 Payment Method</h3>
+          <div class="payment-options">
+            <div class="payment-option selected" onclick="selectPayment('cod')" id="opt-cod">
+              <input type="radio" name="payment" value="cod" checked>
+              <div class="payment-icon">💵</div>
+              <div class="payment-label">
+                <h4>Cash on Delivery</h4>
+                <p>Pay when your order arrives at your door. No extra charges.</p>
+              </div>
+            </div>
+            <div class="payment-option" onclick="selectPayment('online')" id="opt-online">
+              <input type="radio" name="payment" value="online">
+              <div class="payment-icon">💳</div>
+              <div class="payment-label">
+                <h4>Online Payment <span class="mock-badge">DEMO</span></h4>
+                <p>Pay securely with debit/credit card or UPI.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mock card fields (shown only for online) -->
+          <div class="online-fields" id="onlineFields">
+            <div class="card-icons">💳 🏦 📱</div>
+            <div class="alert alert-info" style="margin-bottom:1rem; font-size:.82rem;">
+              🔒 This is a <strong>demo payment</strong>. No real transaction will occur. Use any test values.
+            </div>
+            <div class="card-row">
+              <div class="form-group">
+                <label>Card Number</label>
+                <input class="form-control" type="text" id="cardNum" placeholder="4242 4242 4242 4242" maxlength="19" oninput="formatCard(this)">
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Expiry (MM/YY)</label>
+                  <input class="form-control" type="text" id="cardExp" placeholder="12/26" maxlength="5">
+                </div>
+                <div class="form-group">
+                  <label>CVV</label>
+                  <input class="form-control" type="password" id="cardCvv" placeholder="•••" maxlength="3">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Name on Card</label>
+                <input class="form-control" type="text" id="cardName" placeholder="As printed on card">
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:.75rem; margin-top:1.25rem;">
+            <button onclick="goToStep1()" class="btn btn-ghost">← Back</button>
+            <button onclick="goToStep3()" class="btn btn-primary">Review Order →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Step 3: Review & Place Order ─────────────────────── -->
+      <div class="checkout-section" id="section3">
+        <div class="section-card">
+          <h3>📋 Review Your Order</h3>
+          <div id="reviewContent"></div>
+          <div style="display:flex; gap:.75rem; margin-top:1.5rem;">
+            <button onclick="goToStep2()" class="btn btn-ghost">← Back</button>
+            <button onclick="placeOrder()" class="btn btn-primary btn-lg" id="placeOrderBtn">
+              ✅ Place Order
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Order Summary (Right) ─────────────────────────────── -->
+    <div class="summary-sticky">
+      <div class="card">
+        <div class="card-header"><h3>Your Cart</h3></div>
+        <div class="card-body" id="summaryItems">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Success Screen ─────────────────────────────────────────── -->
+<div class="container">
+  <div class="success-page" id="successPage">
+    <div class="success-icon">🎉</div>
+    <h2>Order Placed Successfully!</h2>
+    <p>Thank you for your order! We'll prepare it right away and dispatch it soon.</p>
+    <div class="order-ref" id="orderRef">Order #---</div>
+    <div style="display:flex; gap:1rem; justify-content:center; flex-wrap:wrap;">
+      <a href="/orders" class="btn btn-primary">View My Orders</a>
+      <a href="/shop" class="btn btn-ghost">Continue Shopping</a>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  requireCustomer();
+
+  let cartData = null;
+  let selectedPayment = 'cod';
+  let currentStep = 1;
+
+  // ── Load Cart ─────────────────────────────────────────────────
+  async function loadCart() {
+    try {
+      cartData = await apiFetch('/api/cart');
+      if (cartData.count === 0) { location.href = '/cart'; return; }
+      renderSummary();
+    } catch (err) {
+      showToast('Failed to load cart', 'error');
+    }
+  }
+
+  function renderSummary() {
+    const el = document.getElementById('summaryItems');
+    el.innerHTML = cartData.items.map(i => `
+      <div class="order-item-row">
+        <img class="order-item-img" src="${i.image_url}" alt="${i.name}" onerror="this.src='/images/default-product.png'">
+        <div class="order-item-name">${i.name}<div class="order-item-qty">× ${i.quantity}</div></div>
+        <div class="order-item-price">₹${(i.price * i.quantity).toFixed(2)}</div>
+      </div>
+    `).join('') + `
+      <div class="summary-row" style="margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--border);">
+        <span>Delivery</span><span style="color:var(--primary)">FREE</span>
+      </div>
+      <div class="summary-row" style="font-weight:800; font-size:1.1rem;">
+        <span>Total</span><span style="color:var(--primary)">₹${cartData.total.toFixed(2)}</span>
+      </div>`;
+  }
+
+  // ── Step Navigation ───────────────────────────────────────────
+  function setStep(step) {
+    currentStep = step;
+    for (let i = 1; i <= 3; i++) {
+      const s = document.getElementById(`step${i}`);
+      const sec = document.getElementById(`section${i}`);
+      s.classList.toggle('active', i === step);
+      s.classList.toggle('done', i < step);
+      sec.classList.toggle('visible', i === step);
+    }
+  }
+
+  function goToStep1() { setStep(1); }
+
+  function goToStep2() {
+    const name    = document.getElementById('delName').value.trim();
+    const phone   = document.getElementById('delPhone').value.trim();
+    const address = document.getElementById('delAddress').value.trim();
+    if (!name || !phone || !address) { showToast('Please fill in all delivery fields', 'warning'); return; }
+    if (!/^\d{10}$/.test(phone.replace(/\s/g, ''))) { showToast('Enter a valid 10-digit phone number', 'warning'); return; }
+    setStep(2);
+  }
+
+  function goToStep3() {
+    if (selectedPayment === 'online') {
+      const cardNum  = document.getElementById('cardNum').value.trim();
+      const cardExp  = document.getElementById('cardExp').value.trim();
+      const cardCvv  = document.getElementById('cardCvv').value.trim();
+      const cardName = document.getElementById('cardName').value.trim();
+      if (!cardNum || !cardExp || !cardCvv || !cardName) {
+        showToast('Please fill in all card details', 'warning'); return;
+      }
+    }
+
+    // Render review
+    const name    = document.getElementById('delName').value.trim();
+    const phone   = document.getElementById('delPhone').value.trim();
+    const address = document.getElementById('delAddress').value.trim();
+    const notes   = document.getElementById('orderNotes').value.trim();
+
+    document.getElementById('reviewContent').innerHTML = `
+      <div style="display:grid; gap:1rem;">
+        <div style="background:var(--surface); border-radius:var(--radius-sm); padding:1rem;">
+          <strong>📦 Delivery Details</strong><br>
+          <div style="margin-top:.5rem; font-size:.9rem; color:var(--text-muted); line-height:1.7;">
+            ${name}<br>${phone}<br>${address}${notes ? `<br><em>Note: ${notes}</em>` : ''}
+          </div>
+        </div>
+        <div style="background:var(--surface); border-radius:var(--radius-sm); padding:1rem;">
+          <strong>💳 Payment Method</strong><br>
+          <div style="margin-top:.5rem; font-size:.9rem; color:var(--text-muted);">
+            ${selectedPayment === 'cod' ? '💵 Cash on Delivery' : '💳 Online Payment (Demo)'}
+          </div>
+        </div>
+        <div style="background:var(--surface); border-radius:var(--radius-sm); padding:1rem;">
+          <strong>💰 Order Total</strong><br>
+          <div style="margin-top:.5rem; font-size:1.3rem; font-weight:800; color:var(--primary);">₹${cartData.total.toFixed(2)}</div>
+          <div style="font-size:.78rem; color:var(--text-muted);">+ FREE delivery</div>
+        </div>
+      </div>`;
+    setStep(3);
+  }
+
+  // ── Payment Selection ──────────────────────────────────────────
+  function selectPayment(method) {
+    selectedPayment = method;
+    document.getElementById('opt-cod').classList.toggle('selected', method === 'cod');
+    document.getElementById('opt-online').classList.toggle('selected', method === 'online');
+    document.querySelector('input[value="cod"]').checked  = method === 'cod';
+    document.querySelector('input[value="online"]').checked = method === 'online';
+    document.getElementById('onlineFields').style.display = method === 'online' ? 'block' : 'none';
+  }
+
+  // Format card number
+  function formatCard(el) {
+    let v = el.value.replace(/\D/g, '').slice(0, 16);
+    el.value = v.replace(/(.{4})/g, '$1 ').trim();
+  }
+
+  // ── Place Order ───────────────────────────────────────────────
+  async function placeOrder() {
+    const btn = document.getElementById('placeOrderBtn');
+    btn.disabled = true; btn.textContent = 'Placing order…';
+
+    try {
+      const res = await apiFetch('/api/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          delivery_name:    document.getElementById('delName').value.trim(),
+          delivery_phone:   document.getElementById('delPhone').value.trim(),
+          delivery_address: document.getElementById('delAddress').value.trim(),
+          payment_method:   selectedPayment,
+          notes:            document.getElementById('orderNotes').value.trim()
+        })
+      });
+
+      // Show success
+      document.getElementById('mainContent').style.display = 'none';
+      const successPage = document.getElementById('successPage');
+      successPage.style.display = 'block';
+      document.getElementById('orderRef').textContent = `Order #${res.order.id}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      showToast(err.message || 'Failed to place order', 'error');
+      btn.disabled = false; btn.textContent = '✅ Place Order';
+    }
+  }
+
+  loadCart();
+</script>
+</body>
+</html>

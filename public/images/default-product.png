@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f0fdf4"/>
+  <rect x="30" y="30" width="340" height="340" rx="16" fill="#dcfce7" stroke="#bbf7d0" stroke-width="2"/>
+  <text x="200" y="180" text-anchor="middle" font-size="80" font-family="Arial">🛒</text>
+  <text x="200" y="250" text-anchor="middle" font-size="20" font-family="Arial, sans-serif" fill="#16a34a" font-weight="bold">General Store</text>
+  <text x="200" y="280" text-anchor="middle" font-size="14" font-family="Arial, sans-serif" fill="#64748b">No Image Available</text>
+</svg>

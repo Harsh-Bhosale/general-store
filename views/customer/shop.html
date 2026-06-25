@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop – General Store</title>
+  <meta name="description" content="Browse hundreds of fresh grocery products at General Store.">
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    /* ── Layout ── */
+    .shop-layout { display: grid; grid-template-columns: 240px 1fr; gap: 2rem; padding: 2rem 0; }
+
+    /* ── Sidebar ── */
+    .sidebar { position: sticky; top: 80px; height: fit-content; }
+    .sidebar .card-body { padding: 1.25rem; }
+    .sidebar-title { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin-bottom: .75rem; }
+    .filter-list { list-style: none; display: flex; flex-direction: column; gap: .2rem; }
+    .filter-item {
+      padding: .55rem .85rem; border-radius: var(--radius-sm); cursor: pointer;
+      font-size: .9rem; transition: var(--transition); color: var(--text-muted); font-weight: 500;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .filter-item:hover { background: var(--surface); color: var(--text); }
+    .filter-item.active { background: #dcfce7; color: var(--primary); font-weight: 600; }
+    .price-range { padding: .5rem 0; }
+    .price-range label { display: flex; justify-content: space-between; font-size: .85rem; }
+    .price-range input[type=range] { width: 100%; accent-color: var(--primary); margin-top: .5rem; }
+
+    /* ── Products Grid ── */
+    .products-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.25rem; flex-wrap: wrap; gap: .75rem;
+    }
+    .products-count { font-size: .9rem; color: var(--text-muted); }
+    .sort-select { padding: .5rem .9rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: .88rem; color: var(--text); background: #fff; cursor: pointer; }
+    .sort-select:focus { outline: none; border-color: var(--primary); }
+    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.25rem; }
+
+    /* ── Product Card ── */
+    .product-card {
+      background: #fff; border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow-sm); border: 1px solid var(--border);
+      transition: var(--transition); display: flex; flex-direction: column;
+    }
+    .product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+    .product-img-wrapper { position: relative; overflow: hidden; height: 200px; background: #f8fafc; }
+    .product-img-wrapper img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+    .product-card:hover .product-img-wrapper img { transform: scale(1.05); }
+    .out-of-stock-overlay {
+      position: absolute; inset: 0; background: rgba(15,23,42,.55); backdrop-filter: blur(2px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .out-of-stock-badge {
+      background: var(--danger); color: #fff; font-weight: 700; font-size: .8rem;
+      padding: .4rem 1rem; border-radius: 9999px; letter-spacing: .05em; text-transform: uppercase;
+    }
+    .product-body { padding: 1rem; flex: 1; display: flex; flex-direction: column; }
+    .product-category { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--primary); margin-bottom: .35rem; }
+    .product-name { font-weight: 700; font-size: .95rem; margin-bottom: .4rem; color: var(--text); line-height: 1.3; }
+    .product-desc { font-size: .78rem; color: var(--text-muted); line-height: 1.5; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .product-footer { display: flex; align-items: center; justify-content: space-between; margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+    .product-price { font-size: 1.1rem; font-weight: 800; color: var(--text); }
+    .product-price span { font-size: .75rem; font-weight: 400; color: var(--text-muted); }
+    .stock-info { font-size: .72rem; color: var(--text-muted); margin-top: .2rem; }
+    .btn-add-cart { padding: .45rem 1rem; font-size: .82rem; }
+
+    /* ── Search Bar ── */
+    .search-bar {
+      display: flex; gap: .75rem; margin-bottom: 1.5rem;
+    }
+    .search-input-wrapper { position: relative; flex: 1; }
+    .search-input-wrapper input { padding-left: 2.8rem; }
+    .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); font-size: 1rem; color: var(--text-muted); pointer-events: none; }
+
+    /* ── Mobile filter toggle ── */
+    .filter-toggle { display: none; }
+    .mobile-overlay { display: none; }
+
+    @media (max-width: 900px) {
+      .shop-layout { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; left: -280px; top: 0; height: 100vh; z-index: 200; width: 260px; background: #fff; overflow-y: auto; transition: left .3s ease; box-shadow: var(--shadow-lg); }
+      .sidebar.open { left: 0; }
+      .filter-toggle { display: flex; }
+      .mobile-overlay.open { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 199; }
+    }
+    @media (max-width: 600px) {
+      .products-grid { grid-template-columns: repeat(2, 1fr); }
+      .product-img-wrapper { height: 150px; }
+    }
+    @media (max-width: 400px) {
+      .products-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ─────────────────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-brand"><span class="logo-icon">🛒</span> General Store</a>
+    <div class="navbar-nav">
+      <a href="/shop" class="nav-link active">Shop</a>
+      <a href="/orders" class="nav-link">My Orders</a>
+    </div>
+    <div class="navbar-end">
+      <span id="userGreet" class="nav-link" style="font-weight:600"></span>
+      <a href="/cart" class="cart-badge-wrapper btn btn-ghost btn-sm">
+        🛒 Cart <span class="cart-count" id="cartCount">0</span>
+      </a>
+      <button onclick="logout()" class="btn btn-danger btn-sm">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Page Header ─────────────────────────────────────────────── -->
+<div class="page-header">
+  <div class="container">
+    <h1>🛒 Shop Groceries</h1>
+    <p>Browse <strong id="totalCount">...</strong> fresh products across all categories</p>
+  </div>
+</div>
+
+<div class="container">
+  <div class="shop-layout">
+
+    <!-- ── Sidebar (Filters) ─────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="card">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="font-size:1rem">Filters</h3>
+          <button onclick="clearFilters()" class="btn btn-ghost btn-sm" id="clearFilterBtn">Clear</button>
+        </div>
+        <div class="card-body">
+          <div class="sidebar-title">Category</div>
+          <ul class="filter-list" id="categoryList">
+            <li class="filter-item active" data-cat="all" onclick="setCategory('all')">🔍 All Products</li>
+          </ul>
+
+          <div class="divider"></div>
+          <div class="sidebar-title">Max Price</div>
+          <div class="price-range">
+            <label>Up to ₹<span id="priceLabel">500</span></label>
+            <input type="range" id="priceRange" min="10" max="500" value="500" step="10" oninput="onPriceChange()">
+          </div>
+
+          <div class="divider"></div>
+          <div class="sidebar-title">Availability</div>
+          <div style="display:flex; align-items:center; gap:.5rem; font-size:.88rem;">
+            <input type="checkbox" id="inStockOnly" style="accent-color:var(--primary);" onchange="applyFilters()">
+            <label for="inStockOnly">In Stock Only</label>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="mobile-overlay" id="mobileOverlay" onclick="closeSidebar()"></div>
+
+    <!-- ── Main Content ─────────────────────────────────────── -->
+    <main>
+      <div class="search-bar">
+        <button class="btn btn-ghost btn-sm filter-toggle" id="filterToggle" onclick="openSidebar()">⚙️ Filters</button>
+        <div class="search-input-wrapper">
+          <span class="search-icon">🔍</span>
+          <input class="form-control" type="text" id="searchInput" placeholder="Search products…" oninput="debounceSearch()">
+        </div>
+        <select class="sort-select" id="sortSelect" onchange="applyFilters()">
+          <option value="">Newest First</option>
+          <option value="price_asc">Price: Low → High</option>
+          <option value="price_desc">Price: High → Low</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+
+      <div class="products-header">
+        <div class="products-count" id="productsCount">Loading products…</div>
+      </div>
+
+      <div id="productsGrid" class="products-grid">
+        <div class="loading-overlay" style="grid-column:1/-1">
+          <div class="spinner"></div><span>Loading products…</span>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  // Auth guard
+  const user = requireCustomer();
+  document.getElementById('userGreet').textContent = `Hi, ${user.name.split(' ')[0]}!`;
+
+  let allProducts = [];
+  let selectedCategory = 'all';
+  let searchTimer;
+
+  // ── Load Products ────────────────────────────────────────────
+  async function loadProducts(params = {}) {
+    try {
+      const query = new URLSearchParams(params).toString();
+      const res = await apiFetch(`/api/products${query ? '?' + query : ''}`);
+      return res.products;
+    } catch { return []; }
+  }
+
+  // ── Load Categories ──────────────────────────────────────────
+  async function loadCategories() {
+    try {
+      const res = await apiFetch('/api/products/categories');
+      const list = document.getElementById('categoryList');
+      const catEmojis = {
+        'Fruits & Vegetables': '🥦', 'Dairy & Eggs': '🥛',
+        'Grains & Pulses': '🌾', 'Snacks & Beverages': '🍪',
+        'Household': '🧹', 'Oils & Condiments': '🫙'
+      };
+      res.categories.forEach(cat => {
+        const li = document.createElement('li');
+        li.className = 'filter-item';
+        li.dataset.cat = cat;
+        li.onclick = () => setCategory(cat);
+        li.innerHTML = `${catEmojis[cat] || '📦'} ${cat}`;
+        list.appendChild(li);
+      });
+    } catch {}
+  }
+
+  // ── Set Category ─────────────────────────────────────────────
+  function setCategory(cat) {
+    selectedCategory = cat;
+    document.querySelectorAll('.filter-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.cat === cat);
+    });
+    applyFilters();
+    closeSidebar();
+  }
+
+  // ── Apply All Filters ─────────────────────────────────────────
+  async function applyFilters() {
+    const search  = document.getElementById('searchInput').value.trim();
+    const sort    = document.getElementById('sortSelect').value;
+    const params  = {};
+    if (selectedCategory !== 'all') params.category = selectedCategory;
+    if (search) params.search = search;
+    if (sort)   params.sort   = sort;
+
+    const products = await loadProducts(params);
+
+    // Client-side price & stock filter
+    const maxPrice    = parseInt(document.getElementById('priceRange').value);
+    const inStockOnly = document.getElementById('inStockOnly').checked;
+
+    const filtered = products.filter(p => {
+      if (p.price > maxPrice) return false;
+      if (inStockOnly && p.stock === 0) return false;
+      return true;
+    });
+
+    allProducts = filtered;
+    renderProducts(filtered);
+    document.getElementById('totalCount').textContent = filtered.length;
+    document.getElementById('productsCount').textContent = `Showing ${filtered.length} product${filtered.length !== 1 ? 's' : ''}`;
+  }
+
+  // ── Render Products ───────────────────────────────────────────
+  function renderProducts(products) {
+    const grid = document.getElementById('productsGrid');
+    if (products.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-icon">😕</div>
+          <h3>No products found</h3>
+          <p>Try adjusting your search or filters.</p>
+          <button onclick="clearFilters()" class="btn btn-primary btn-sm">Clear Filters</button>
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = products.map(p => {
+      const outOfStock = p.stock === 0;
+      const lowStock   = p.stock > 0 && p.stock <= 5;
+      return `
+        <div class="product-card">
+          <div class="product-img-wrapper">
+            <img src="${p.image_url}" alt="${p.name}" loading="lazy" onerror="this.src='/images/default-product.png'">
+            ${outOfStock ? `<div class="out-of-stock-overlay"><span class="out-of-stock-badge">🚫 Out of Stock</span></div>` : ''}
+          </div>
+          <div class="product-body">
+            <div class="product-category">${p.category}</div>
+            <div class="product-name">${p.name}</div>
+            <div class="product-desc">${p.description || ''}</div>
+            <div class="product-footer">
+              <div>
+                <div class="product-price">₹${p.price} <span>per unit</span></div>
+                <div class="stock-info">${outOfStock ? '❌ Out of stock' : lowStock ? `⚠️ Only ${p.stock} left!` : `✅ ${p.stock} in stock`}</div>
+              </div>
+              ${outOfStock
+                ? `<button class="btn btn-ghost btn-sm btn-add-cart" disabled>Unavailable</button>`
+                : `<button class="btn btn-primary btn-sm btn-add-cart" onclick="addToCart(${p.id},'${p.name.replace(/'/g,"\\'")}',this)">+ Add</button>`
+              }
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Add to Cart ───────────────────────────────────────────────
+  async function addToCart(productId, productName, btn) {
+    btn.disabled = true; btn.textContent = '…';
+    try {
+      const res = await apiFetch('/api/cart', {
+        method: 'POST', body: JSON.stringify({ product_id: productId, quantity: 1 })
+      });
+      showToast(`🛒 ${productName} added to cart!`, 'success');
+      document.getElementById('cartCount').textContent = res.cartCount;
+    } catch (err) {
+      showToast(err.message || 'Failed to add to cart', 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = '+ Add';
+    }
+  }
+
+  // ── Debounce Search ───────────────────────────────────────────
+  function debounceSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyFilters, 400);
+  }
+
+  // ── Price Range ───────────────────────────────────────────────
+  function onPriceChange() {
+    document.getElementById('priceLabel').textContent = document.getElementById('priceRange').value;
+    applyFilters();
+  }
+
+  // ── Clear Filters ─────────────────────────────────────────────
+  function clearFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('sortSelect').value = '';
+    document.getElementById('priceRange').value = 500;
+    document.getElementById('priceLabel').textContent = '500';
+    document.getElementById('inStockOnly').checked = false;
+    setCategory('all');
+  }
+
+  // ── Mobile Sidebar ────────────────────────────────────────────
+  function openSidebar() {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('mobileOverlay').classList.add('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('mobileOverlay').classList.remove('open');
+  }
+
+  // ── Init ──────────────────────────────────────────────────────
+  (async () => {
+    await loadCategories();
+    // Check URL params
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('category')) setCategory(urlParams.get('category'));
+    else await applyFilters();
+    await loadCartCount();
+  })();
+</script>
+</body>
+</html>

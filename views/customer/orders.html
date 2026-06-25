@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders – General Store</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .orders-grid { display: flex; flex-direction: column; gap: 1.25rem; padding: 2rem 0; }
+    .order-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; transition: var(--transition);
+    }
+    .order-card:hover { box-shadow: var(--shadow); }
+    .order-card-header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem;
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    .order-id { font-weight: 800; font-size: 1rem; }
+    .order-date { font-size: .8rem; color: var(--text-muted); }
+    .order-card-body { padding: 1.25rem 1.5rem; }
+    .order-items-list { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1rem; }
+    .order-item-row { display: flex; align-items: center; gap: .75rem; font-size: .88rem; }
+    .order-item-img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #f8fafc; }
+    .order-item-name { flex: 1; font-weight: 600; }
+    .order-item-detail { color: var(--text-muted); }
+    .order-card-footer {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem;
+      padding: 1rem 1.5rem; border-top: 1px solid var(--border);
+    }
+    .order-total { font-size: 1.1rem; font-weight: 800; }
+    .order-total span { color: var(--primary); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .3rem .85rem; border-radius: 9999px; font-size: .78rem; font-weight: 700; text-transform: capitalize;
+    }
+    .status-pending    { background: #fef3c7; color: #d97706; }
+    .status-processing { background: #dbeafe; color: #2563eb; }
+    .status-shipped    { background: #ede9fe; color: #7c3aed; }
+    .status-delivered  { background: #dcfce7; color: #16a34a; }
+    .status-cancelled  { background: #fee2e2; color: #dc2626; }
+    .payment-pill {
+      font-size: .75rem; padding: .2rem .65rem; border-radius: 9999px;
+    }
+    .payment-cod    { background: #f0fdf4; color: #16a34a; border: 1px solid #86efac; }
+    .payment-online { background: #eff6ff; color: #2563eb; border: 1px solid #93c5fd; }
+    .paid-badge   { background: #dcfce7; color: #16a34a; border: 1px solid #86efac; font-size: .72rem; padding: .2rem .5rem; border-radius: 9999px; }
+    .unpaid-badge { background: #fef3c7; color: #d97706; border: 1px solid #fcd34d; font-size: .72rem; padding: .2rem .5rem; border-radius: 9999px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-brand"><span class="logo-icon">🛒</span> General Store</a>
+    <div class="navbar-nav">
+      <a href="/shop" class="nav-link">Shop</a>
+      <a href="/orders" class="nav-link active">My Orders</a>
+    </div>
+    <div class="navbar-end">
+      <a href="/cart" class="cart-badge-wrapper btn btn-ghost btn-sm">
+        🛒 Cart <span class="cart-count" id="cartCount">0</span>
+      </a>
+      <button onclick="logout()" class="btn btn-danger btn-sm">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>📋 My Orders</h1>
+    <p>Track the status of all your orders</p>
+  </div>
+</div>
+
+<div class="container">
+  <div class="orders-grid" id="ordersContainer">
+    <div class="loading-overlay"><div class="spinner"></div><span>Loading orders…</span></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/utils.js"></script>
+<script>
+  requireCustomer();
+
+  const statusEmoji = { pending:'⏳', processing:'⚙️', shipped:'🚚', delivered:'✅', cancelled:'❌' };
+
+  async function loadOrders() {
+    const container = document.getElementById('ordersContainer');
+    try {
+      const data = await apiFetch('/api/orders');
+      const orders = data.orders;
+
+      if (orders.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📦</div>
+            <h3>No orders yet</h3>
+            <p>You haven't placed any orders. Start shopping to see your orders here!</p>
+            <a href="/shop" class="btn btn-primary">Shop Now</a>
+          </div>`;
+        return;
+      }
+
+      // Fetch items for each order
+      const ordersWithItems = await Promise.all(orders.map(async o => {
+        try {
+          const d = await apiFetch(`/api/orders/${o.id}`);
+          return { ...o, items: d.order.items };
+        } catch { return { ...o, items: [] }; }
+      }));
+
+      container.innerHTML = ordersWithItems.map(o => `
+        <div class="order-card">
+          <div class="order-card-header">
+            <div>
+              <div class="order-id">Order #${o.id}</div>
+              <div class="order-date">${new Date(o.created_at).toLocaleString('en-IN', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;">
+              <span class="status-pill status-${o.status}">${statusEmoji[o.status] || ''} ${o.status}</span>
+              <span class="payment-pill payment-${o.payment_method}">${o.payment_method === 'cod' ? '💵 COD' : '💳 Online'}</span>
+              <span class="${o.payment_status === 'paid' ? 'paid-badge' : 'unpaid-badge'}">${o.payment_status === 'paid' ? '✅ Paid' : '⏳ Unpaid'}</span>
+            </div>
+          </div>
+          <div class="order-card-body">
+            <div class="order-items-list">
+              ${(o.items || []).map(item => `
+                <div class="order-item-row">
+                  <div style="font-size:.85rem; flex:1;">
+                    <strong>${item.name}</strong>
+                    <span class="order-item-detail"> × ${item.quantity}</span>
+                  </div>
+                  <div style="font-weight:700;">₹${(item.price * item.quantity).toFixed(2)}</div>
+                </div>`).join('') || '<div class="order-item-detail">No items</div>'
+              }
+            </div>
+            <div style="font-size:.82rem; color:var(--text-muted); margin-top:.5rem;">
+              📍 ${o.delivery_address}
+            </div>
+          </div>
+          <div class="order-card-footer">
+            <div class="order-total">Total: <span>₹${parseFloat(o.total).toFixed(2)}</span></div>
+            ${o.status === 'delivered'
+              ? `<span class="badge badge-success">✅ Delivered</span>`
+              : o.status === 'cancelled'
+              ? `<span class="badge badge-danger">❌ Cancelled</span>`
+              : `<span class="badge badge-warning">Order in progress…</span>`
+            }
+          </div>
+        </div>`).join('');
+    } catch (err) {
+      container.innerHTML = `<div class="alert alert-error">Failed to load orders: ${err.message}</div>`;
+    }
+  }
+
+  loadOrders();
+  loadCartCount();
+</script>
+</body>
+</html>
